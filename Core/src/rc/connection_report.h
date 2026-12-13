@@ -31,13 +31,14 @@ public:
     void attempt(Route route, const QString &access);
     // 等对方的人点允许
     void waiting() { approval_ = true; }
-    // 连上了（路断了又回来也说）；path：现在走的路
-    void connected(NetworkPath path, qint64 nowMs);
+    // 连上了（路断了又回来也说）
+    void connected(qint64 nowMs);
     void reconnecting() { ++reconnects_; }
     // 对方让本机控制了
     void controlled() { control_ = true; }
-    // 连着时每秒一次：每秒帧数、码率（Mbit/s）、往返延迟（毫秒），编码格式、分辨率（给人看的）
-    void sample(double fps, double mbps, double latencyMs, const QString &codec, const QString &resolution);
+    // 连着时每秒一次：现在走的路（刚连上的那一下 SDK 还说不出来，中途也会换，所以在这里记）、每秒帧数、
+    // 码率（Mbit/s）、往返延迟（毫秒），编码格式、分辨率（给人看的）
+    void sample(NetworkPath path, double fps, double mbps, double latencyMs, const QString &codec, const QString &resolution);
     // 结束。reason：程序告诉用户的原因；空的是用户自己断开、关掉的。返回这一条，之后又是没在连
     QJsonObject finish(const QString &reason, qint64 nowMs);
 

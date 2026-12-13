@@ -22,12 +22,13 @@ private slots:
         report.attempt(Route::Relay, rc::DeviceAccess);
         report.attempt(Route::Relay, rc::DeviceAccess);
         report.attempt(Route::RelayTls, rc::DeviceAccess);
-        report.connected(rc::NetworkPath::Relay, 7200);
+        report.connected(7200);
         report.controlled();
-        report.sample(60, 8, 40, QStringLiteral("HEVC"), QStringLiteral("1920 × 1080"));
-        report.sample(50, 4, 60, QStringLiteral("HEVC"), QStringLiteral("2560 × 1440"));
+        report.sample(rc::NetworkPath::Unknown, 60, 8, 40, QStringLiteral("HEVC"), QStringLiteral("1920 × 1080"));
+        report.sample(rc::NetworkPath::Relay, 50, 4, 60, QStringLiteral("HEVC"), QStringLiteral("2560 × 1440"));
         report.reconnecting();
-        report.connected(rc::NetworkPath::Unknown, 9000);
+        report.connected(9000);
+        report.sample(rc::NetworkPath::Unknown, 55, 6, 50, {}, {}); // 路还没说出来的不算
         const QJsonObject json = report.finish({}, 7200 + 600 * 1000);
         QVERIFY(!report.active());
         QCOMPARE(json.value(u"target").toString(), QStringLiteral("731204586"));

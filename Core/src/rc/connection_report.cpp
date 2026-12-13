@@ -50,16 +50,17 @@ void ConnectionReport::attempt(Route route, const QString &access)
         routes_.append(name);
 }
 
-void ConnectionReport::connected(NetworkPath path, qint64 nowMs)
+void ConnectionReport::connected(qint64 nowMs)
 {
     if (connectedMs_ < 0)
         connectedMs_ = nowMs;
-    if (path != NetworkPath::Unknown)
-        path_ = path;
 }
 
-void ConnectionReport::sample(double fps, double mbps, double latencyMs, const QString &codec, const QString &resolution)
+void ConnectionReport::sample(NetworkPath path, double fps, double mbps, double latencyMs, const QString &codec,
+                              const QString &resolution)
 {
+    if (path != NetworkPath::Unknown)
+        path_ = path;
     ++samples_;
     fps_ += fps;
     mbps_ += mbps;

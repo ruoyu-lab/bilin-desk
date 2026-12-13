@@ -1027,7 +1027,7 @@ void ViewerSession::record(const QString &status, const QString &reason)
     if (status == u"waiting") {
         report_.waiting();
     } else if (status == u"connected") {
-        report_.connected(rc::networkPath(QString::fromUtf8(session_->stats<rcs_network_stats>().path)), clock_.elapsed());
+        report_.connected(clock_.elapsed());
     } else if (status == u"reconnecting") {
         report_.reconnecting();
     } else if (status == u"failed" || (status == u"needPin" && !reason.isEmpty())) {
@@ -1053,13 +1053,14 @@ void ViewerSession::refreshStats()
     framesPerSecond_ = int(received.decoded_frames - lastFrames_);
     lastFrames_ = received.decoded_frames;
     latencyMs_ = int(network.round_trip_ns / 1000000);
-    connectionType_ = connectionTypeName(rc::networkPath(QString::fromUtf8(network.path)));
+    const rc::NetworkPath path = rc::networkPath(QString::fromUtf8(network.path));
+    connectionType_ = connectionTypeName(path);
     // 每秒刷新一次
     bitrateMbps_ = double(network.bytes - lastBytes_) * 8 / 1e6;
     lastBytes_ = network.bytes;
     resolution_ = stream.width > 0 ? QStringLiteral("%1 × %2").arg(stream.width).arg(stream.height) : QString();
     codec_ = stream.format == RCS_PICTURE_444_8 ? tr("%1 4:4:4").arg(codecName(stream.codec)) : codecName(stream.codec);
-    report_.sample(framesPerSecond_, bitrateMbps_, latencyMs_, codec_, resolution_);
+    report_.sample(path, framesPerSecond_, bitrateMbps_, latencyMs_, codec_, resolution_);
     emit statsChanged();
 }
 
