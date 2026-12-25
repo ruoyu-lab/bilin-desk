@@ -57,12 +57,7 @@ Item {
         let index = indexOfDevice(device.key)
         if (index < 0) {
             const session = ViewerSessions.open(device.key, device.target)
-            session.resolutionChoice = AppSettings.sessionResolution
-            session.frameRateChoice = AppSettings.sessionFrameRate
-            session.bitrateChoice = AppSettings.sessionBitrate
-            session.codecChoice = AppSettings.sessionCodec
-            session.clearText = AppSettings.sessionClearText
-            session.lowLatency = AppSettings.sessionLowLatency
+            AppSettings.useQuality(session, device.key)
             session.audio = AppSettings.remoteAudio
             session.clipboard = AppSettings.clipboardSync
             sessions.append({ key: device.key, deviceId: device.deviceId, name: device.name, address: device.address,

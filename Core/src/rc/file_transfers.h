@@ -28,8 +28,15 @@ struct FileEvent
         QString why;
     };
 
+    // 一端粘贴了另一端复制的文件（剪贴板模块说的），是文件传输模块的哪一次传输
+    struct Paste
+    {
+        quint64 transfer = 0;
+        bool sending = false; // 粘贴的是对方，文件从本端去
+    };
+
     int viewer = 0; // 分享端：哪个连着本机的人；观看端是 0
-    std::variant<Peer, rcs_file_offer_event, rcs_file_state_event, rcs_file_progress_event, rcs_file_done_event,
+    std::variant<Peer, Paste, rcs_file_offer_event, rcs_file_state_event, rcs_file_progress_event, rcs_file_done_event,
                  rcs_file_discard_event>
         what;
 };
@@ -39,6 +46,8 @@ struct FileEvent
 // - 两个方向都能发，文件和文件夹；文件由模块在本进程里读写（后台服务以当前用户运行，就是用户自己的权限）
 // - 对方发来的每次都等本机的人决定（accept / reject），两分钟没决定 SDK 就当拒绝；没人能决定时
 //   （setAttended(false)：被控电脑上没开界面程序）直接拒绝。重名的自动改名（"名字 (1).扩展名"）
+// - 在一台上复制、在另一台上粘贴的（剪贴板同步，SDK 的剪贴板模块经文件传输模块取）也在列表里，看得到进度、能取消；
+//   不问收不收（粘贴就是要），没传完的不留着接着传：再粘贴一次
 // - 收到的文件标上"来自网络"（rc/download_mark.h），打开收到的程序时系统会提醒
 // - 连接断了：SDK 等对方一分钟，回来从断的地方接着传；没回来、会话停了（程序退出了、电脑关了）算失败，
 //   已经开始传的记下来（rc/interrupted_transfers.h，按对端设备）：下次和同一台设备连上时还在列表里，
@@ -94,6 +103,8 @@ private:
     void start(int id);
     void offered(int viewer, const rcs_file_offer_event &offer);
     void finished(int viewer, const rcs_file_done_event &done);
+    // 粘贴的：列出来以后（开始传了、结束了）才知道是哪些文件、存到哪里
+    void describePasted(quint64 transfer);
     QList<TransferList::Item> items(quint64 transfer) const;
     QString savedPath(quint64 transfer) const;
     void markReceived(quint64 transfer) const;

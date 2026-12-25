@@ -13,6 +13,9 @@
 #include "signaling.h"
 #include "system_mode.h"
 #include "updater.h"
+#ifdef Q_OS_WIN
+#include "user_agent.h"
+#endif
 #include "wake_helper.h"
 
 #include <rc/ipc/endpoint.h>
@@ -23,6 +26,7 @@
 #include <rc/release.h>
 #include <rc/system_service.h>
 
+#include <rcsdk/agent.h>
 #include <rcsdk/clipboard.h>
 #include <rcsdk/file_transfer.h>
 #include <rcsdk/power.h>
@@ -67,11 +71,16 @@ QString defaultAddress()
 // 后台服务怎么运行（rc/programs.h、rc/system_service.h、docs/install-and-first-run.md）：
 // - 开发版（不带参数）：以当前用户运行，界面程序启动它，只有这个用户的界面能连它
 // - 装好的 Windows：系统服务（--system-service）里的看护者在控制台会话里以 SYSTEM 启动它（--helper），
-//   整台电脑一份身份；跟着锁屏、登录界面、UAC；注销、换用户时被重启，连着的人自己重连
+//   整台电脑一份身份；跟着锁屏、登录界面、UAC；注销、换用户时被重启，连着的人自己重连。还以登录的用户启动一份
+//   （--user-agent，user_agent.h），剪贴板和读写文件在那里
 // - 装好的 macOS：LaunchDaemon 以 root 启动它（--daemon），整台电脑一份身份；录屏、声音、键鼠在各个会话的助手里
 // 装好时每个用户的界面程序都连它，只认控制台前的用户和管理员（client_rights.h）
 int main(int argc, char *argv[])
 {
+#ifdef Q_OS_MACOS
+    // 开发版的剪贴板在本进程里：和助手一样用系统的主运行循环（agent/main.cpp）
+    qputenv("QT_EVENT_DISPATCHER_CORE_FOUNDATION", "1");
+#endif
     QCoreApplication app(argc, argv);
     QCoreApplication::setOrganizationName(QStringLiteral("Bilin"));
     QCoreApplication::setApplicationName(QStringLiteral("BilinService"));
@@ -87,6 +96,8 @@ int main(int argc, char *argv[])
 #ifdef Q_OS_WIN
     if (arguments.contains(rc::program::SystemServiceArgument))
         return system_mode::runSystemService();
+    if (arguments.contains(rc::program::UserAgentArgument))
+        return user_agent::run();
     const bool installed = arguments.contains(rc::program::HelperArgument);
 #else
     const bool installed = arguments.contains(rc::program::DaemonArgument);
@@ -101,7 +112,16 @@ int main(int argc, char *argv[])
         directory = rc::system_service::stateDirectory();
     }
 #ifdef Q_OS_WIN
-    const ShareCapture capture{installed ? ShareCapture::Where::SecureDesktops : ShareCapture::Where::Here, {}};
+    ShareCapture capture{installed ? ShareCapture::Where::SecureDesktops : ShareCapture::Where::Here, {}};
+    if (installed) {
+        // 和用户的助手之间的链接：系统服务交给两边同一个密钥
+        rcsdk::ConnectionKey key{};
+        if (rcs_helper_get_key(key.data(), uint32_t(key.size())) != RCS_OK) {
+            qCritical("不是系统服务启动的：%s", rcsdk::lastCallError().c_str());
+            return 1;
+        }
+        capture.agentKey = QByteArray(reinterpret_cast<const char *>(key.data()), qsizetype(key.size()));
+    }
 #else
     const ShareCapture capture{installed ? ShareCapture::Where::Agents : ShareCapture::Where::Here,
                                installed ? system_mode::agentKey() : QByteArray()};

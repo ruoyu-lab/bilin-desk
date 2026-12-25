@@ -1,7 +1,7 @@
 // macOS 装好时的助手（rc/system_service.h、docs/install-and-first-run.md）：LaunchAgent 在登录窗口（root）和每个用户的
-// 会话里各运行一个。后台服务（LaunchDaemon）不在任何窗口服务器会话里，录不了屏：它的两个分享会话（我的设备、别人）的
+// 会话里各运行一个。后台服务（LaunchDaemon）不在任何窗口服务器会话里，录不了屏：它的分享会话的
 // 录屏、声音、键鼠、剪贴板、读写文件都在这里做（SDK 的 agent），以这个用户自己的权限。
-// 连到两个会话的链接上；链接断了、后台服务重启了就再连。后台服务只认控制台前的那一个（agent_gate.h）。
+// 连到每个分享会话的链接上；链接断了、后台服务重启了就再连。后台服务只认控制台前的那一个（agent_gate.h）。
 // 授权（屏幕录制、辅助功能）是这个程序的：用户的会话里没有时弹出系统的提示，引导页带用户去系统设置里打开。
 // 后台服务只在连上时听助手说一次有没有授权，本进程也只看得到启动时的授权：授权变了本程序就退出，launchd 再启动它，
 // 重新连上去
@@ -66,6 +66,8 @@ int main(int argc, char *argv[])
     if (argc == 2 && qstrcmp(argv[1], PermissionsArgument) == 0)
         return permissions();
 
+    // 用系统的主运行循环（Qt 没有界面时默认不用）：访达粘贴对方复制的文件时，系统在它上面来问
+    qputenv("QT_EVENT_DISPATCHER_CORE_FOUNDATION", "1");
     QCoreApplication app(argc, argv);
     QCoreApplication::setOrganizationName(QStringLiteral("Bilin"));
     QCoreApplication::setApplicationName(QStringLiteral("BilinAgent"));
@@ -123,11 +125,12 @@ int main(int argc, char *argv[])
     }
 
     std::vector<std::unique_ptr<rcsdk::Agent>> agents;
-    // 后台服务的三个分享会话各有一条链接（Sharing）：别人、我的设备、网页版的我的设备（只在浏览器来连时开着）
-    for (const QLatin1StringView access : {rc::PasswordAccess, rc::DeviceAccess, rc::WebKeyAccess}) {
+    // 后台服务的分享会话各有一条链接（Sharing）：别人、我的设备、信任的设备、网页版的我的设备（只在浏览器来连时开着）
+    for (const QLatin1StringView access : rc::ShareAccesses) {
         rcsdk::AgentConfig config(rc::system_service::agentEndpoint(access).toStdString(), key);
         config.setReconnect(true, 2000);
-        const QString name = access == rc::DeviceAccess   ? QStringLiteral("我的设备")
+        const QString name = access == rc::DeviceAccess    ? QStringLiteral("我的设备")
+                             : access == rc::TrustedAccess ? QStringLiteral("信任的设备")
                              : access == rc::WebKeyAccess ? QStringLiteral("网页版的我的设备")
                                                           : QStringLiteral("别人");
         agents.push_back(std::make_unique<rcsdk::Agent>(config, [name](const rcs_agent_event &event) {

@@ -1,7 +1,8 @@
 # 会话里的画面
 
 去连别人的会话窗口，侧边面板的"设置"里选画面。都是去连的一方向被连的一方提的要求（SDK 的 `rcs_view_request_config`），
-运行中换、不用重连；记在偏好设置里，连哪台都用。对方的画面是连着它的所有人共用的，听先连上的那个人的（主观看端）。
+运行中换、不用重连。每台设备各记各的（偏好设置里的 `deviceQuality`，`App/qml/common/device_quality.js`）：下次连它还用上次的，
+在别的设备上改了不影响它；没连过的设备第一次用最近一次选的。对方的画面是连着它的所有人共用的，听先连上的那个人的（主观看端）。
 
 - **分辨率、帧率、码率**：不超过对方显示器的原始分辨率、刷新率；码率"自动"时按分辨率和帧率算（`App/src/session/view_quality.h`）
 - **编码器**：HEVC、H.264、AV1、VP9 里两边都用显卡编解得了的才列（对方经控制通道说它用显卡编得了哪几种，
@@ -19,12 +20,30 @@
   对方用 SDK 的缩略图模块在采集的那台机器上截（装好的 macOS、Windows 上在助手那里），在另一个线程上一块一块截，
   像素压缩后经控制通道发回来（`thumbnail`）
 
+## 滚动
+
+- 有格的滚轮一格发几行（本机系统设置里一格滚几行），触控板、没有格的滚轮、手机上两个手指滑发 1/120 行
+  （SDK 的 `RCS_INPUT_SCROLL`）：对方跟着一点点滚，不是一行一行跳。Mac 的触控板连 Mac 时，手指走多远对方滚多远。
+  换法在 `App/src/remote_view/wheel_scroll.h`。网页版没有改
+
+## 复制粘贴
+
+- 剪贴板同步开着时，文字、图片、文件都能在一台上复制、到另一台上粘贴。复制文件时只告诉对方有哪些文件，
+  在对方的访达、资源管理器里粘贴时才传（SDK 的 `RCS_CLIPBOARD_FILES`，经读写文件的模块），进度在侧边面板的"文件"里
+- 粘贴的不问收不收，断了不接着传，重新粘贴就行。复制了别的以后，前面那份就粘贴不了了
+- 被控的一方复制的文件只给能控制的人（只能看的人拿不到，`Service/src/share_clipboard.h`）
+- 手机和网页版没有复制文件，还是用"文件"里的发送
+
 ## 键盘
 
 - 按键按它在键盘上的位置发过去（USB 键码，`App/src/remote_view/remote_input.h`），打出什么由对方的键盘布局决定。
   Mac 连别的电脑时 Command 当 Ctrl 用、Control 当 Win 键用，Command+C 在那边也是复制
+- Windows 连 Mac 时反过来：Ctrl 当 Command 用、Win 键当 Control 用，Ctrl+C 就是复制，终端里中断按 Win+C。默认开，
+  侧边面板的"设置 › 键盘"里能关（连的是 Mac 时才有），关了按键原样发。只按着 Ctrl（可以加 Shift）时有几个键不是
+  Command：Tab（切换标签）、空格（切换输入法）是 Control，左右方向键、退格、Delete（按单词移动、删除）是 Option。
+  换法在 `App/src/remote_view/control_as_command.h`。手机和网页版没有这个
 - Windows 上控制对方、画面有焦点时，Win 键由比邻截下来发给对方（`system_keys_win.h`）：Win+V 到了 Mac 上是
-  Command+V，本机不弹剪贴板。Win+L、Ctrl+Alt+Del 系统不让截；Ctrl+Alt+Del 在"发送快捷键"菜单里
+  Control+V（关了上面那个是 Command+V），本机不弹剪贴板。Win+L、Ctrl+Alt+Del 系统不让截；Ctrl+Alt+Del 在"发送快捷键"菜单里
 - macOS 上控制对方、画面有焦点时，系统的快捷键暂停（`system_keys_mac.h`）：F11（显示桌面）、Command+空格、
   Control+方向键、截屏这些都发给对方。点到画面外面、切到别的窗口就恢复
 - F1~F12 都原样发，像这把键盘插在对方电脑上：Mac 自己的键盘按着 Fn 按 F 键，第三方键盘直接按。Mac 键盘上不按 Fn

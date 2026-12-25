@@ -12,6 +12,8 @@ Rectangle {
     property bool nativeSize: false
     // 显示对方的指针；关掉时只有本机自己的指针
     property bool remoteCursor: true
+    // Windows 上控制 Mac 时 Ctrl 当 Command 用
+    property bool controlAsCommand: false
     readonly property var shortcuts: video.shortcuts
 
     readonly property string status: session ? session.status : ""
@@ -96,6 +98,7 @@ Rectangle {
         session: root.session
         nativeSize: root.nativeSize
         remoteCursor: root.remoteCursor
+        controlAsCommand: root.controlAsCommand
         inputEnabled: root.controlling && root.showVideo
         touchMode: root.touchMode
         fullScreen: root.fullScreen

@@ -118,6 +118,26 @@ private slots:
                  QStringLiteral("对方电脑前没有人能接收"));
     }
 
+    void pastedSaysWhy()
+    {
+        rc::Transfer withdrawn = disconnected(1, false, false);
+        withdrawn.pasted = true;
+        withdrawn.name.clear();
+        withdrawn.entries = 0;
+        withdrawn.status = transfer::Rejected;
+        withdrawn.reason = transfer::Withdrawn;
+        rc::Transfer busy = withdrawn;
+        busy.id = 2;
+        busy.reason = transfer::Busy;
+        Files files;
+        files.setTransfers({withdrawn, busy});
+        QCOMPARE(item(files.transfers(), 1).value(QStringLiteral("name")).toString(), QStringLiteral("粘贴的文件"));
+        QCOMPARE(item(files.transfers(), 1).value(QStringLiteral("message")).toString(),
+                 QStringLiteral("后来又复制了别的，粘贴不了这一份了"));
+        QCOMPARE(item(files.transfers(), 2).value(QStringLiteral("message")).toString(),
+                 QStringLiteral("正在粘贴的太多，等前面的传完再粘贴"));
+    }
+
     void acceptsIntoTheChosenFolder()
     {
         QTemporaryDir chosen;

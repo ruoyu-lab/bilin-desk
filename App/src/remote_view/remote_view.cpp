@@ -172,6 +172,17 @@ void RemoteView::setRemoteCursor(bool remoteCursor)
     updateCursor();
 }
 
+void RemoteView::setControlAsCommand(bool controlAsCommand)
+{
+    if (controlAsCommand == controlAsCommand_)
+        return;
+    // 按着 Ctrl 时换的：对方那里不能留着换以前的键
+    if (inputEnabled_)
+        releaseAll();
+    controlAsCommand_ = controlAsCommand;
+    emit controlAsCommandChanged();
+}
+
 QVariantList RemoteView::shortcuts() const
 {
     QVariantList list;
@@ -442,6 +453,7 @@ void RemoteView::releaseAll()
     rcs_input_event release = rcs_input_event_init();
     release.type = RCS_INPUT_RELEASE_ALL;
     send(release);
+    commandKeys_.clear();
 }
 
 // 鼠标悬停移动（控制时才接收）。Qt Quick 在没有移动时也会每帧再报一次悬停（位置是最后一次指针在的地方）。
@@ -481,8 +493,11 @@ void RemoteView::button(QMouseEvent *mouse, bool down)
     event.type = RCS_INPUT_BUTTON;
     event.code = remote_input::button(mouse->button());
     event.down = down;
-    if (inputEnabled_ && event.code && position(mouse->position(), event, !down))
+    if (inputEnabled_ && event.code && position(mouse->position(), event, !down)) {
+        if (down)
+            beforePointer();
         send(event);
+    }
 }
 
 void RemoteView::mousePressEvent(QMouseEvent *mouse)
@@ -493,6 +508,15 @@ void RemoteView::mousePressEvent(QMouseEvent *mouse)
 void RemoteView::mouseReleaseEvent(QMouseEvent *mouse)
 {
     button(mouse, false);
+}
+
+static rcs_input_event scrollEvent(const WheelScroll::Step &step)
+{
+    rcs_input_event event = rcs_input_event_init();
+    event.type = step.smooth ? RCS_INPUT_SCROLL : RCS_INPUT_WHEEL;
+    event.wheel_x = step.x;
+    event.wheel_y = step.y;
+    return event;
 }
 
 // 控制时滚动对方；不控制、原始大小时平移画面
@@ -508,14 +532,14 @@ void RemoteView::wheelEvent(QWheelEvent *wheel)
         update();
         return;
     }
-    rcs_input_event event = rcs_input_event_init();
-    event.type = RCS_INPUT_WHEEL;
-    const int lines = QGuiApplication::styleHints()->wheelScrollLines();
-    // Qt 的横向正值是往左，SDK 的是往右
-    event.wheel_x = wheelX_.take(-wheel->angleDelta().x(), lines);
-    event.wheel_y = wheelY_.take(wheel->angleDelta().y(), lines);
-    if ((event.wheel_x || event.wheel_y) && position(wheel->position(), event, false))
+    // 只有 Mac 的触控板、妙控鼠标的事件分阶段
+    rcs_input_event event =
+        scrollEvent(scroll_.wheel(wheel->angleDelta(), wheel->pixelDelta(), wheel->phase() != Qt::NoScrollPhase,
+                                  QGuiApplication::styleHints()->wheelScrollLines(), remoteIsMac()));
+    if ((event.wheel_x || event.wheel_y) && position(wheel->position(), event, false)) {
+        beforePointer();
         send(event);
+    }
 }
 
 void RemoteView::key(QKeyEvent *key, bool down)
@@ -536,8 +560,36 @@ void RemoteView::key(QKeyEvent *key, bool down)
         return;
     }
 #endif
-    sendKey(usage, down, key->isAutoRepeat());
+    physicalKey(usage, down, key->isAutoRepeat());
     key->accept();
+}
+
+bool RemoteView::mapsControl() const
+{
+#ifdef Q_OS_WIN
+    return controlAsCommand_ && remoteIsMac();
+#else
+    return false;
+#endif
+}
+
+void RemoteView::physicalKey(uint32_t usage, bool down, bool repeat)
+{
+    if (!mapsControl()) {
+        commandKeys_.clear(); // 按着时断线了：重新连上以后不能还当它按着
+        sendKey(usage, down, repeat);
+        return;
+    }
+    for (const ControlAsCommand::Key &key : commandKeys_.key(usage, down, repeat))
+        sendKey(key.usage, key.down, key.repeat);
+}
+
+void RemoteView::beforePointer()
+{
+    if (!mapsControl())
+        return;
+    for (const ControlAsCommand::Key &key : commandKeys_.pointer())
+        sendKey(key.usage, key.down, key.repeat);
 }
 
 void RemoteView::sendKey(uint32_t usage, bool down, bool repeat)
@@ -645,11 +697,7 @@ void RemoteView::updateSystemKeys()
         return;
     }
     systemKeys_ = std::make_unique<SystemKeys>([this](uint32_t usage, bool down) {
-        rcs_input_event event = rcs_input_event_init();
-        event.type = RCS_INPUT_KEY;
-        event.code = usage;
-        event.down = down;
-        send(event);
+        physicalKey(usage, down, false);
     });
 #endif
 }
@@ -1042,17 +1090,8 @@ void RemoteView::tap(QPointF point)
 // 两个手指滑：内容跟着手指走（手指往上，内容往上，是往下滚）
 void RemoteView::scrollBy(QPointF delta, QPointF at)
 {
-    gesture_.scrollRest += delta;
-    const int linesX = int(gesture_.scrollRest.x() / ScrollLinePx);
-    const int linesY = int(gesture_.scrollRest.y() / ScrollLinePx);
-    if (!linesX && !linesY)
-        return;
-    gesture_.scrollRest -= QPointF(linesX * ScrollLinePx, linesY * ScrollLinePx);
-    rcs_input_event event = rcs_input_event_init();
-    event.type = RCS_INPUT_WHEEL;
-    event.wheel_x = -linesX;
-    event.wheel_y = linesY;
-    if (touchTarget(at, event))
+    rcs_input_event event = scrollEvent(scroll_.drag(delta, ScrollLinePx));
+    if ((event.wheel_x || event.wheel_y) && touchTarget(at, event))
         send(event);
 }
 

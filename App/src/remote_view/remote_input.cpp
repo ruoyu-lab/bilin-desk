@@ -254,12 +254,4 @@ std::span<const Shortcut> shortcuts(bool remoteIsMac)
     return WindowsShortcuts;
 }
 
-int WheelLines::take(int angleDelta, int linesPerNotch)
-{
-    rest_ += angleDelta * linesPerNotch;
-    const int lines = rest_ / 120;
-    rest_ -= lines * 120;
-    return lines;
-}
-
 } // namespace remote_input

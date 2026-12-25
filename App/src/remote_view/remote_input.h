@@ -15,7 +15,8 @@ namespace remote_input {
 // 按下的键 → USB HID 键盘用法（rcs_input_event.code）：按键在键盘上的位置，打出什么由对方的键盘布局决定。
 // 取自系统给的原始键码（Windows 的扫描码、macOS 的虚拟键码）；不是对方能收的键时为 0。F1~F12 原样发（像这把键盘
 // 插在对方电脑上）；静音、音量这些媒体键为 0，留在本机（对方的声音在本机放）。
-// Mac 上的 Command 在不是 Mac 的对方那里当 Ctrl 用（Control 当 Win 键），Command+C 在那边也是复制
+// Mac 上的 Command 在不是 Mac 的对方那里当 Ctrl 用（Control 当 Win 键），Command+C 在那边也是复制；反过来
+// Windows 控制 Mac 时 Ctrl 当 Command 用在 ControlAsCommand（能关）
 uint32_t keyUsage(const QKeyEvent &key, bool remoteIsMac);
 
 #ifdef Q_OS_IOS
@@ -47,16 +48,5 @@ std::span<const Shortcut> shortcuts(bool remoteIsMac);
 
 // "发送快捷键"菜单里的 Ctrl+Alt+Del：SDK 的 RCS_INPUT_SECURE_ATTENTION，对方装好了系统服务（Windows）才执行得了
 inline constexpr char SecureAttention[] = "ctrlAltDel";
-
-// 滚轮：Qt 的角度（一格 120）乘本机一格滚几行，换成 SDK 要的整行（rcs_input_event.wheel_x/y）；
-// 触控板的小步一点点攒起来
-class WheelLines
-{
-public:
-    int take(int angleDelta, int linesPerNotch);
-
-private:
-    int rest_ = 0;
-};
 
 } // namespace remote_input

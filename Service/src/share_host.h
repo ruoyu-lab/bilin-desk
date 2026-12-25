@@ -42,13 +42,14 @@ struct ShareCapture
         // 开发版：后台服务自己的进程里
         Here,
         // Windows 装好时：也在自己的进程里（以 SYSTEM 在控制台会话里运行），跟着锁屏、登录界面、UAC 这些安全桌面，
-        // 能发 Ctrl+Alt+Del
+        // 能发 Ctrl+Alt+Del。剪贴板和读写文件在用户的助手里（user_agent.h）
         SecureDesktops,
         // macOS 装好时：各个会话里的助手（SDK 的 agent link，rc/system_service.h），授权是助手的
         Agents,
     };
     Where where = Where::Here;
-    QByteArray agentKey; // Agents：链接的密钥（system_mode::agentKey）
+    // Agents：链接的密钥（system_mode::agentKey）；SecureDesktops：和用户的助手之间的（系统服务给的）
+    QByteArray agentKey;
 };
 
 // 被控的一面：SDK 的分享会话。别的设备经服务器的信令连进来（P2P：局域网和跨网络是同一种连法；
@@ -237,6 +238,8 @@ private:
     // 控制通道（显示器、画面听谁的、声音）发给连着本机的人 viewer（0：连着的每一个）
     void sendControl(int viewer, const QByteArray &message);
     void tellMainViewer();
+    // 谁能控制本机变了（连进来、走了、改了控制权）：剪贴板里的文件只给他们
+    void tellClipboard();
     // 观看端经控制通道发来的（显示器以外的交给 ShareDisplays）
     void receivedControl(int viewer, const QByteArray &message);
     // 画面是大家共用的：主观看端（先连上的）要低延迟就用 SDK 的低延迟预设，不然用默认的
@@ -249,7 +252,7 @@ private:
 
     const QLatin1StringView access_;
     const ShareCapture capture_;
-    std::unique_ptr<rcsdk::AgentGate> agentGate_; // Agents：认哪个助手
+    std::unique_ptr<rcsdk::AgentGate> agentGate_; // Agents、SecureDesktops：认哪个助手
     DeviceStore &store_;
     std::optional<QList<QByteArray>> trustedKeys_;
     ShareTransport transport_;

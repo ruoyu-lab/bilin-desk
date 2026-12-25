@@ -27,8 +27,12 @@ set(app_sources
     src/feedback/feedback.cpp
     src/files/file_transfer_list.h
     src/files/file_transfer_list.cpp
+    src/remote_view/control_as_command.h
+    src/remote_view/control_as_command.cpp
     src/remote_view/remote_input.h
     src/remote_view/remote_input.cpp
+    src/remote_view/wheel_scroll.h
+    src/remote_view/wheel_scroll.cpp
     src/remote_view/remote_view.h
     src/remote_view/remote_view.cpp
     src/remote_view/view_graphics.h
@@ -63,6 +67,7 @@ set(app_sources
 set(app_qml
     qml/common/AppSettings.qml
     qml/common/Theme.qml
+    qml/common/device_quality.js
     qml/components/AdaptiveGrid.qml
     qml/components/AppButton.qml
     qml/components/AppComboBox.qml

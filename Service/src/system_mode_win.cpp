@@ -161,15 +161,24 @@ const char *supervisorEventName(rcs_supervisor_event_type type)
 {
     switch (type) {
     case RCS_SUPERVISOR_NO_SESSION: return "没有能运行的会话";
-    case RCS_SUPERVISOR_HELPER_STARTED: return "后台服务启动了";
-    case RCS_SUPERVISOR_HELPER_EXITED: return "后台服务退出了";
-    case RCS_SUPERVISOR_HELPER_FAILED: return "后台服务启动不了";
+    case RCS_SUPERVISOR_HELPER_STARTED: return "启动了";
+    case RCS_SUPERVISOR_HELPER_EXITED: return "退出了";
+    case RCS_SUPERVISOR_HELPER_FAILED: return "启动不了";
     case RCS_SUPERVISOR_FAILED: return "看护者停了";
     default: return "?";
     }
 }
 
-// 看护者在控制台会话里一直开着一份后台服务，到服务停下为止
+// 看护的 what 出了什么事，写进日志
+rcsdk::Supervisor::EventCallback logged(const char *what)
+{
+    return [what](const rcs_supervisor_event &event) {
+        qInfo("看护%s：%s（会话 %u，进程 %u）%s", what, supervisorEventName(event.type), event.os_session,
+              event.process_id, event.message);
+    };
+}
+
+// 看护者在控制台会话里一直开着一份后台服务和一份用户的助手（user_agent.h，有人登录时），到服务停下为止
 DWORD superviseUntilStopped()
 {
     const QString directoryProblem = prepareStateDirectory();
@@ -180,20 +189,22 @@ DWORD superviseUntilStopped()
         qCritical("程序没保护好，不以 SYSTEM 运行它：%s", qUtf8Printable(problem));
         return ERROR_ACCESS_DENIED;
     }
-    const QString helper = u'"' + QDir::toNativeSeparators(QCoreApplication::applicationFilePath()) + QStringLiteral("\" ")
-                           + rc::program::HelperArgument;
+    const QString program = u'"' + QDir::toNativeSeparators(QCoreApplication::applicationFilePath()) + QStringLiteral("\" ");
+    const QString helper = program + rc::program::HelperArgument;
+    const QString userAgent = program + rc::program::UserAgentArgument;
     try {
-        rcsdk::Supervisor supervisor(helper.toStdString(), RCS_HELPER_SYSTEM, [](const rcs_supervisor_event &event) {
-            qInfo("看护者：%s（会话 %u，进程 %u）%s", supervisorEventName(event.type), event.os_session,
-                  event.process_id, event.message);
-        });
-        if (const rcs_result result = supervisor.start(); result != RCS_OK) {
+        // 两个程序之间的链接，这次运行用的密钥
+        const rcsdk::ConnectionKey key = rcsdk::generateConnectionKey();
+        rcsdk::Supervisor supervisor(helper.toStdString(), RCS_HELPER_SYSTEM, logged("后台服务"), key);
+        rcsdk::Supervisor userSupervisor(userAgent.toStdString(), RCS_HELPER_USER, logged("用户的助手"), key);
+        if (supervisor.start() != RCS_OK || userSupervisor.start() != RCS_OK) {
             qCritical("看护者起不来：%s", rcsdk::lastCallError().c_str());
             return ERROR_SERVICE_SPECIFIC_ERROR;
         }
         qInfo("系统服务开始运行：%s", qUtf8Printable(helper));
         WaitForSingleObject(serviceStop, INFINITE);
         qInfo("系统服务停下");
+        userSupervisor.stop();
         supervisor.stop();
     } catch (const rcsdk::Error &error) {
         qCritical("看护者建不起来：%s", error.what());

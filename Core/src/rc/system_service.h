@@ -5,7 +5,7 @@
 
 // 装好的程序里的系统服务（docs/install-and-first-run.md），开机就运行、没人登录时也在：
 // - Windows：服务 WindowsName（LocalSystem），里面是 SDK 的看护者，在控制台会话里以 SYSTEM 身份启动后台服务
-//   （rc/programs.h 的 HelperArgument）
+//   （rc/programs.h 的 HelperArgument），再以登录的用户启动他的助手（UserAgentArgument）：剪贴板、读写文件在它那里
 // - macOS：LaunchDaemon DaemonLabel（root）运行后台服务（DaemonArgument），持有连接；LaunchAgent AgentLabel
 //   在登录窗口和每个用户的会话里运行助手（rc/programs.h 的 Agent），录屏、声音、键鼠在它那里
 // 开发时编的程序不装这些：后台服务以当前用户运行，界面程序启动它（rc/paths.h、rc/ipc/endpoint.h）

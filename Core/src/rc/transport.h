@@ -34,6 +34,9 @@ inline constexpr QLatin1StringView TrustedAccess{"trusted"};
 // 网页版里登录了本机账号的浏览器（docs/web.md）：服务器给这次连接发的一次性钥匙（SDK 的 KEY），不要密码、不用点允许。
 // 只有分享端用，不在设备之间的信令里出现
 inline constexpr QLatin1StringView WebKeyAccess{"webKey"};
+// 每一种一个分享会话（后台服务的 Sharing）。装好时别的进程里的助手（macOS 的 BilinAgent、Windows 上用户的助手）
+// 每一个都要连上
+inline constexpr QLatin1StringView ShareAccesses[]{PasswordAccess, DeviceAccess, TrustedAccess, WebKeyAccess};
 
 bool isTransport(QStringView name);
 bool isAccess(QStringView name);

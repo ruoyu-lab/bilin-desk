@@ -39,7 +39,21 @@ target_include_directories(tst_view_quality PRIVATE ../src)
 target_link_libraries(tst_view_quality PRIVATE RemoteControl::Core Qt6::Test)
 add_test(NAME tst_view_quality COMMAND tst_view_quality)
 
-# 设备列表的筛选和排序（qml/main/device_query.js；测试在 qml/ 里）
+# Windows 控制 Mac 时 Ctrl 当 Command 用：哪个键换成哪个，换来换去对方那里不留按着的键
+qt_add_executable(tst_control_as_command tst_control_as_command.cpp ../src/remote_view/control_as_command.h
+                  ../src/remote_view/control_as_command.cpp)
+target_include_directories(tst_control_as_command PRIVATE ../src)
+target_link_libraries(tst_control_as_command PRIVATE Qt6::Core Qt6::Test)
+add_test(NAME tst_control_as_command COMMAND tst_control_as_command)
+
+# 滚动：有格的滚轮发整行，触控板、手指发 1/120 行
+qt_add_executable(tst_wheel_scroll tst_wheel_scroll.cpp ../src/remote_view/wheel_scroll.h
+                  ../src/remote_view/wheel_scroll.cpp)
+target_include_directories(tst_wheel_scroll PRIVATE ../src)
+target_link_libraries(tst_wheel_scroll PRIVATE Qt6::Core Qt6::Test)
+add_test(NAME tst_wheel_scroll COMMAND tst_wheel_scroll)
+
+# QML 用的 JS：设备列表的筛选和排序（qml/shared/device_query.js）、每台设备的画质（qml/common/device_quality.js）；测试在 qml/ 里
 qt_add_executable(tst_device_query tst_device_query.cpp)
 target_compile_definitions(tst_device_query PRIVATE QUICK_TEST_SOURCE_DIR="${CMAKE_CURRENT_SOURCE_DIR}/qml")
 target_link_libraries(tst_device_query PRIVATE Qt6::Qml Qt6::QuickTest)

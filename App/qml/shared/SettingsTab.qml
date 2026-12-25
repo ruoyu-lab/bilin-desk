@@ -7,6 +7,7 @@ Flickable {
     // 这个面板属于哪个会话（SessionView）
     required property Item view
     readonly property ViewerSession session: view.session
+    readonly property bool macFromWindows: Qt.platform.os === "windows" && view.remoteMac
 
     contentWidth: width
     contentHeight: column.height + 32
@@ -109,7 +110,7 @@ Flickable {
             currentIndex: displays ? displays.currentIndex : -1
             onActivated: index => displays.show(index)
         }
-        // 换了马上生效，不用重连；下次连别人也用它（不超过那一台的显示器）
+        // 换了马上生效，不用重连；这台设备记着，下次连它还用（没连过的设备第一次也用它），不超过那一台的显示器
         ChoiceRow {
             visible: root.session !== null && root.session.resolutionOptions.length > 0
             label: qsTr("分辨率")
@@ -118,7 +119,7 @@ Flickable {
             onActivated: index => {
                 const value = root.session.resolutionOptions[index].value
                 root.session.resolutionChoice = value
-                AppSettings.sessionResolution = value
+                AppSettings.chooseQuality(root.view.key, "resolution", value)
             }
         }
         ChoiceRow {
@@ -129,7 +130,7 @@ Flickable {
             onActivated: index => {
                 const value = root.session.frameRateOptions[index].value
                 root.session.frameRateChoice = value
-                AppSettings.sessionFrameRate = value
+                AppSettings.chooseQuality(root.view.key, "frameRate", value)
             }
         }
         ChoiceRow {
@@ -140,7 +141,7 @@ Flickable {
             onActivated: index => {
                 const value = root.session.bitrateOptions[index].value
                 root.session.bitrateChoice = value
-                AppSettings.sessionBitrate = value
+                AppSettings.chooseQuality(root.view.key, "bitrate", value)
             }
         }
         // 两边都能用的；两边都用显卡的有就只列它们，没有时才列要用 CPU 的
@@ -152,7 +153,7 @@ Flickable {
             onActivated: index => {
                 const value = root.session.codecOptions[index].value
                 root.session.codecChoice = value
-                AppSettings.sessionCodec = value
+                AppSettings.chooseQuality(root.view.key, "codec", value)
             }
         }
         // 两边都用显卡做得了 4:4:4 的编码格式时才有；打开时编码器只列这几种
@@ -162,7 +163,7 @@ Flickable {
             checked: root.session ? root.session.clearText : false
             onToggled: {
                 root.session.clearText = checked
-                AppSettings.sessionClearText = checked
+                AppSettings.chooseQuality(root.view.key, "clearText", checked)
             }
         }
         NoteText {
@@ -175,7 +176,7 @@ Flickable {
             checked: root.session ? root.session.lowLatency : false
             onToggled: {
                 root.session.lowLatency = checked
-                AppSettings.sessionLowLatency = checked
+                AppSettings.chooseQuality(root.view.key, "lowLatency", checked)
             }
         }
         NoteText {
@@ -227,6 +228,20 @@ Flickable {
             label: qsTr("显示远程光标")
             checked: AppSettings.remoteCursor
             onToggled: AppSettings.remoteCursor = checked
+        }
+
+        // Windows 上控制 Mac 时才有
+        GroupTitle { Layout.topMargin: 14; visible: root.macFromWindows; text: qsTr("键盘") }
+        SwitchRow {
+            visible: root.macFromWindows
+            label: qsTr("Ctrl 当 Command 用")
+            checked: AppSettings.controlAsCommand
+            onToggled: AppSettings.controlAsCommand = checked
+        }
+        NoteText {
+            text: !root.macFromWindows ? ""
+                : AppSettings.controlAsCommand ? qsTr("Ctrl+C 就是复制。要按 Control 时用 Win 键，比如终端里按 Win+C 中断")
+                                               : qsTr("按键原样发过去，复制要按 Win+C")
         }
 
         GroupTitle { Layout.topMargin: 14; text: qsTr("连接信息") }

@@ -13,6 +13,10 @@ std::optional<ViewerClipboard::Event> ViewerClipboard::read(const rcs_event &eve
         const auto &peer = *static_cast<const rcs_clipboard_peer *>(module.payload);
         return Event{module.kind, 0, module.result, {}, peer.formats != 0};
     }
+    if (module.kind == RCS_CLIPBOARD_PASTE) {
+        const auto &paste = *static_cast<const rcs_clipboard_paste_event *>(module.payload);
+        return Event{module.kind, paste.flow, paste.result, QString::fromUtf8(paste.message)};
+    }
     if (module.kind != RCS_CLIPBOARD_COPY)
         return Event{module.kind, 0, module.result, QString::fromUtf8(module.message)};
     const auto &copy = *static_cast<const rcs_clipboard_event *>(module.payload);
@@ -69,8 +73,19 @@ bool ViewerClipboard::update(const Event &event)
             note = tr("对方复制的内容放不进本机的剪贴板");
         else if (event.result == RCS_ERROR_DEVICE)
             note = tr("读不了本机的剪贴板，复制的没有同步过去");
+        else if (event.result == RCS_ERROR_UNSUPPORTED && event.flow == RCS_CLIPBOARD_SEND)
+            note = tr("对方现在收不了复制的文件，可以在“文件”里发过去");
         else if (event.result != RCS_OK)
             note = tr("出错了，复制的没有同步过去");
+        break;
+    // 没粘贴成（开始传了的在"文件"页里，rc::FileTransfers）
+    case RCS_CLIPBOARD_PASTE:
+        if (event.result == RCS_ERROR_UNSUPPORTED)
+            note = tr("对方复制的文件只能粘贴到访达里");
+        else if (event.result == RCS_ERROR_INVALID_STATE)
+            note = tr("对方后来又复制了别的，刚才的文件粘贴不了了");
+        else
+            note = tr("出错了，对方复制的文件没粘贴成");
         break;
     default:
         return false;
@@ -89,5 +104,8 @@ rcs_clipboard_settings ViewerClipboard::settings() const
     rcs_clipboard_settings settings = rcs_clipboard_settings_init();
     settings.flow = enabled_ ? RCS_CLIPBOARD_SEND | RCS_CLIPBOARD_RECEIVE : 0u;
     settings.send_existing = 1;
+#if !defined(Q_OS_ANDROID) && !defined(Q_OS_IOS)
+    settings.formats = RCS_CLIPBOARD_ALL_FORMATS | (1u << RCS_CLIPBOARD_FILES);
+#endif
     return settings;
 }

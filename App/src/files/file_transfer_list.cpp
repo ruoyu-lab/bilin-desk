@@ -127,7 +127,9 @@ QVariantMap FileTransferList::toQml(const rc::Transfer &t)
         {QStringLiteral("id"), t.id},
         {QStringLiteral("viewer"), t.viewer},
         {QStringLiteral("sending"), t.sending},
-        {QStringLiteral("name"), t.entries > 1 ? tr("%1 等 %2 项").arg(t.name).arg(t.entries) : t.name},
+        {QStringLiteral("name"), t.entries > 1      ? tr("%1 等 %2 项").arg(t.name).arg(t.entries)
+                                 : t.name.isEmpty() ? tr("粘贴的文件")
+                                                    : t.name},
         {QStringLiteral("status"), t.status},
         {QStringLiteral("totalBytes"), t.totalBytes},
         {QStringLiteral("doneBytes"), t.doneBytes},
@@ -138,6 +140,7 @@ QVariantMap FileTransferList::toQml(const rc::Transfer &t)
         {QStringLiteral("savedPath"), t.savedPath},
         {QStringLiteral("resumable"), t.resumable},
         {QStringLiteral("resumed"), t.resumed},
+        {QStringLiteral("pasted"), t.pasted},
     };
 }
 
@@ -147,6 +150,13 @@ QString FileTransferList::message(const rc::Transfer &t)
     const QString &reason = t.reason;
     if (t.status == transfer::Completed)
         return t.missed > 0 ? tr("%1 个没传成").arg(t.missed) : QString();
+    if (t.status == transfer::Rejected && t.pasted) {
+        if (reason == transfer::Withdrawn)
+            return tr("后来又复制了别的，粘贴不了这一份了");
+        if (reason == transfer::Busy)
+            return tr("正在粘贴的太多，等前面的传完再粘贴");
+        return tr("没粘贴成");
+    }
     if (t.status == transfer::Rejected) {
         if (reason == transfer::TimedOut)
             return t.sending ? tr("对方一直没有接收") : tr("没有及时接收，已经过期了");

@@ -36,7 +36,9 @@
 - **装好的**（Windows 的安装程序、macOS 的 .pkg）：后台服务是系统里的服务，开机就运行，没人登录、锁屏时也在。
   - Windows：LocalSystem 服务 `Bilin`（`--system-service`），里面是 SDK 的看护者，在控制台会话里以 SYSTEM 启动后台服务
     （`--helper`），跟着锁屏、登录界面、UAC 的安全桌面，能发 Ctrl+Alt+Del（安装时打开 `SoftwareSASGeneration` 策略，卸载时改回去）。
-    注销、换用户时看护者重启它，连着的人自己重连
+    注销、换用户时看护者重启它，连着的人自己重连。看护者还以登录的那个用户启动他的助手（`--user-agent`，
+    `Service/src/user_agent.h`）：剪贴板和读写文件在那里（SDK 的 module link），SYSTEM 取不到、也放不了用户剪贴板里的文件，
+    收下的文件也该是用户自己的。没人登录时没有这个助手，能看能控制，剪贴板不同步、文件传不了
   - macOS：LaunchDaemon（root，`--daemon`）运行后台服务，持有连接；LaunchAgent 在登录窗口和每个登录用户的会话里运行助手
     （`BilinAgent`），录屏、声音、键鼠、读写文件在助手里（SDK 的 agent 链接），授权是助手的。后台服务只认控制台前的那个用户的助手
   - 整台电脑一份身份、设置、日志（`rc::system_service::stateDirectory()`），只有 SYSTEM / root 和管理员能读写；程序和它所在的目录

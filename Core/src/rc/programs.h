@@ -43,6 +43,8 @@ inline constexpr QLatin1StringView BackgroundArgument{"--background"};
 inline constexpr QLatin1StringView SystemServiceArgument{"--system-service"};
 // Windows：看护者在控制台会话里以 SYSTEM 启动的那一份，就是后台服务
 inline constexpr QLatin1StringView HelperArgument{"--helper"};
+// Windows：看护者在控制台会话里以登录的用户启动的那一份，只管剪贴板和读写文件（Service/src/user_agent.h）
+inline constexpr QLatin1StringView UserAgentArgument{"--user-agent"};
 // macOS：LaunchDaemon 启动的那一份（root）
 inline constexpr QLatin1StringView DaemonArgument{"--daemon"};
 

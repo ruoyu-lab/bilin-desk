@@ -70,6 +70,7 @@ Item {
             viewOnly: root.viewOnly
             nativeSize: root.nativeSize
             remoteCursor: AppSettings.remoteCursor
+            controlAsCommand: AppSettings.controlAsCommand
             touchMode: root.touchMode
             fullScreen: root.fullScreen
             onCloseRequested: root.closeRequested()

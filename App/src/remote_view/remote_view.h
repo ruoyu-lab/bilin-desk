@@ -1,6 +1,8 @@
 #pragma once
 
+#include "control_as_command.h"
 #include "remote_input.h"
+#include "wheel_scroll.h"
 #include "viewer_session.h"
 #ifdef Q_OS_WIN
 #include "system_keys_win.h"
@@ -48,6 +50,8 @@ class RemoteView : public QQuickItem
     Q_PROPERTY(QVariantList shortcuts READ shortcuts NOTIFY shortcutsChanged)
     // 对方是 Mac（手机的按键栏上写 ⌘ 还是 Win）
     Q_PROPERTY(bool remoteMac READ remoteIsMac NOTIFY shortcutsChanged)
+    // Windows 上控制 Mac 时 Ctrl 当 Command 用（ControlAsCommand）；别的时候不起作用
+    Q_PROPERTY(bool controlAsCommand READ controlAsCommand WRITE setControlAsCommand NOTIFY controlAsCommandChanged)
     // 手机：手指怎么操作对方，touchpad | direct；空：电脑上（没有手指）
     Q_PROPERTY(QString touchMode READ touchMode WRITE setTouchMode NOTIFY touchModeChanged)
     // 手机上放大的倍数：1 是整个画面放得下
@@ -69,6 +73,8 @@ public:
     bool hasFrame() const { return hasFrame_; }
     bool remoteCursor() const { return remoteCursor_; }
     void setRemoteCursor(bool remoteCursor);
+    bool controlAsCommand() const { return controlAsCommand_; }
+    void setControlAsCommand(bool controlAsCommand);
     QVariantList shortcuts() const;
 
     // 按下又松开 shortcuts 里 id 那一项
@@ -104,6 +110,7 @@ signals:
     void inputEnabledChanged();
     void hasFrameChanged();
     void remoteCursorChanged();
+    void controlAsCommandChanged();
     void shortcutsChanged();
     void touchModeChanged();
     void zoomChanged();
@@ -144,7 +151,6 @@ private:
         QPointF twoStart;
         qreal startDistance = 0;
         qreal startZoom = 1;
-        QPointF scrollRest; // 滚动还没攒够一行的
     };
 
     // 画面在条目里的位置（物理像素）；画和输入用同一个
@@ -160,6 +166,11 @@ private:
     void releaseAll();
     void button(QMouseEvent *mouse, bool down);
     void key(QKeyEvent *key, bool down);
+    // 本机键盘上的一个键给对方：要时 Ctrl 换成 Command
+    void physicalKey(uint32_t usage, bool down, bool repeat);
+    // 按鼠标、滚滚轮以前：按着的 Ctrl 换回 Command
+    void beforePointer();
+    bool mapsControl() const;
     void updateCursor();
     bool touchpad() const;
     // 整个画面放得下时的位置（放大以前）
@@ -194,12 +205,13 @@ private:
 #ifdef Q_OS_WIN
     std::unique_ptr<SystemKeys> systemKeys_;
 #endif
+    bool controlAsCommand_ = false;
+    ControlAsCommand commandKeys_;
     bool remoteCursor_ = true;
     int panX_ = 0;
     int panY_ = 0;
     QPointF lastHover_;
-    remote_input::WheelLines wheelX_;
-    remote_input::WheelLines wheelY_;
+    WheelScroll scroll_;
 
     // 同步时写（界面线程停着），界面线程读
     NodeKind nodeKind_ = NodeKind::None;

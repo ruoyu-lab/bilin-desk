@@ -18,6 +18,9 @@
 #ifdef Q_OS_MACOS
 #include "agent_gate.h"
 #endif
+#ifdef Q_OS_WIN
+#include "user_agent.h"
+#endif
 
 #include <QDateTime>
 #include <QTimer>
@@ -115,6 +118,10 @@ ShareHost::ShareHost(QLatin1StringView access, const ShareCapture &capture, Devi
 {
     channels_.add(rc::peer::ControlChannel,
                   [this](int viewer, const QByteArray &message) { receivedControl(viewer, message); });
+#ifdef Q_OS_WIN
+    if (capture_.where == ShareCapture::Where::SecureDesktops)
+        agentGate_ = user_agent::gate();
+#endif
 #ifdef Q_OS_MACOS
     // 来连的助手的授权（认没认它）搬到这个对象的线程
     if (capture_.where == ShareCapture::Where::Agents) {
@@ -477,6 +484,7 @@ void ShareHost::end()
     newlyTrusted_.clear();
     requests_.clear();
     viewers_.clear();
+    tellClipboard();
     displays_.reset();
 }
 
@@ -521,22 +529,27 @@ void ShareHost::useIdentity(rcsdk::SessionConfig &config) const
 
 void ShareHost::useCapture(rcsdk::SessionConfig &config)
 {
+    rcsdk::ConnectionKey key{};
+    std::copy(capture_.agentKey.cbegin(), capture_.agentKey.cend(), key.begin());
     switch (capture_.where) {
     case ShareCapture::Where::Here:
         break;
     case ShareCapture::Where::SecureDesktops:
         config.setSecureDesktop(true);
+#ifdef Q_OS_WIN
+        // 助手以登录的那个用户运行：每个账户都能打开链接，认哪个由 agentGate_ 定
+        config.use(rcsdk::moduleLink(user_agent::endpoint(key, access_), key,
+                                     {RCS_CLIPBOARD_MODULE, RCS_FILE_TRANSFER_MODULE}, RCS_AGENT_ACCESS_ANY_USER,
+                                     agentGate_.get()));
+#endif
         break;
-    case ShareCapture::Where::Agents: {
+    case ShareCapture::Where::Agents:
 #ifdef Q_OS_MACOS
-        rcsdk::ConnectionKey key{};
-        std::copy(capture_.agentKey.cbegin(), capture_.agentKey.cend(), key.begin());
         // 助手以登录的那个用户运行：每个账户都能打开链接，认哪个由 agentGate_ 定
         config.use(rcsdk::agentLink(rc::system_service::agentEndpoint(access_).toStdString(), key,
                                     RCS_AGENT_ACCESS_ANY_USER, agentGate_.get()));
 #endif
         break;
-    }
     }
 }
 
@@ -919,7 +932,18 @@ void ShareHost::setControl(int id, bool control)
         return;
     }
     viewer->info.control = control;
+    tellClipboard();
     emit stateChanged();
+}
+
+void ShareHost::tellClipboard()
+{
+    QSet<int> controllers;
+    for (const Peer &viewer : std::as_const(viewers_)) {
+        if (viewer.info.control)
+            controllers.insert(viewer.info.id);
+    }
+    clipboard_.setControllers(controllers);
 }
 
 void ShareHost::setClipboard(bool clipboard)
@@ -1077,6 +1101,7 @@ void ShareHost::viewerJoined(int id, quint64 route, const QString &platform, boo
     // 和它上次没传完的文件：按设备认（按 IP 连进来的也有设备 ID）
     files_.setPeer(id, viewer.info.deviceId);
     viewers_.append(std::move(viewer));
+    tellClipboard();
     emit stateChanged();
     displays_.viewerJoined(id);
     tellMainViewer();
@@ -1101,6 +1126,7 @@ void ShareHost::viewerLeft(int id, bool pathBroke)
         return;
     const Peer left = *viewer;
     viewers_.erase(viewer);
+    tellClipboard();
     emit stateChanged();
     tellMainViewer();
     applyLowLatency();

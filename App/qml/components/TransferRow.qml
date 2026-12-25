@@ -75,7 +75,8 @@ RowLayout {
                 case "paused": return qsTr("已暂停 · %1 / %2").arg(Theme.formatBytes(t.doneBytes)).arg(size)
                 case "waiting": return qsTr("连接中断，等待对方回来…")
                 case "completed":
-                    return (t.sending ? qsTr("已发送") : qsTr("已存到“%1”").arg(t.folder)) + " · " + size
+                    return (t.sending ? (t.pasted ? qsTr("对方粘贴了") : qsTr("已发送"))
+                                      : t.folder ? qsTr("已存到“%1”").arg(t.folder) : qsTr("已粘贴")) + " · " + size
                            + (t.message ? " · " + t.message : "")
                 default: return t.message
                 }
@@ -100,7 +101,7 @@ RowLayout {
         color: Theme.success
     }
     IconButton {
-        visible: root.failed && root.transfer.sending
+        visible: root.failed && root.transfer.sending && !root.transfer.pasted
         enabled: root.canRetry
         implicitWidth: 26
         implicitHeight: 26

@@ -13,6 +13,8 @@ class SessionConfig;
 }
 
 // 剪贴板同步（去连别人的会话里）：SDK 的剪贴板模块读写本机的系统剪贴板，文字、HTML、RTF、图片两个方向都传。
+// - 文件也传（手机上不传）：复制时只告诉对方有哪些文件，在另一台上粘贴时才传内容（经文件传输模块，进度在"文件"页，
+//   rc::FileTransfers）。Mac 上只能粘贴到访达里
 // - 连上时本机已经复制着的也传过去：连之前复制的，连上就能在对方那里粘贴
 // - 复制它的程序标了不要分享的（密码管理器）留在本机（SDK 默认）
 // - 对方那一面也开着才同步（被控的人可以关掉；关了这里说"对方关了剪贴板同步"）
@@ -26,7 +28,7 @@ public:
     struct Event
     {
         rcs_module_event_kind kind = 0;
-        rcs_clipboard_flow flow = 0; // RCS_CLIPBOARD_COPY：本机复制的发出去，还是对方复制的放进本机
+        rcs_clipboard_flow flow = 0; // RCS_CLIPBOARD_COPY：本机复制的发出去，还是对方复制的放进本机；PASTE：谁粘贴
         rcs_result result = RCS_OK;
         QString message;
         bool peerTakes = true; // RCS_CLIPBOARD_PEER：对方收不收本机复制的（关了同步就不收）

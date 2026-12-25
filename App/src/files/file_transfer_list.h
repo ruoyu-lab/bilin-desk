@@ -14,7 +14,7 @@
 // 在访达 / 资源管理器里显示收到的。
 //   transfers：本端的传输（不含 offers），每一项 { id, viewer, sending, name（"a.txt 等 3 项"）, status, totalBytes,
 //              doneBytes, bytesPerSecond, files, message（结束了时给人看的说明）, folder（收到的存在哪个文件夹，
-//              给人看的名字）, savedPath, resumable（没传完、下次接着传）, resumed（接着上次的） }，
+//              给人看的名字）, savedPath, resumable（没传完、下次接着传）, resumed（接着上次的）, pasted（复制粘贴的） }，
 //              status 见 rc/transfer_list.h
 //   offers：对方发来、等本机的人决定收不收的，每一项同上（files 是一共几个文件；resumed 的存回上次的文件夹）
 // 传输中 transfers 每秒变几次（进度），offers 只在有人发来、决定了的时候变：分开通知，问收不收的卡片不跟着重建

@@ -4,6 +4,7 @@
 
 #include "rc/peer_protocol.h"
 
+#include <rcsdk/clipboard.h>
 #include <rcsdk/rcsdk.hpp>
 
 #include <QDir>
@@ -36,6 +37,7 @@ QLatin1StringView rejectedBecause(const rcs_file_done_event &done)
     switch (done.result) {
     case RCS_ERROR_TIMEOUT: return transfer::TimedOut;
     case RCS_ERROR_BUSY: return transfer::Busy;
+    case RCS_ERROR_INVALID_STATE: return transfer::Withdrawn;
     case RCS_ERROR_CANCELLED:
         return std::strcmp(done.message, rc::peer::Unattended) == 0 ? transfer::Unattended : transfer::Refused;
     default: return {};
@@ -82,10 +84,20 @@ void FileTransfers::configure(rcsdk::SessionConfig &config)
 
 std::optional<FileEvent> FileTransfers::read(const rcs_event &event)
 {
-    if (event.type != RCS_EVENT_MODULE || std::strcmp(event.module.module, RCS_FILE_TRANSFER_MODULE) != 0)
+    if (event.type != RCS_EVENT_MODULE)
         return std::nullopt;
     FileEvent file;
     file.viewer = int(event.viewer_id);
+    if (std::strcmp(event.module.module, RCS_CLIPBOARD_MODULE) == 0 && event.module.kind == RCS_CLIPBOARD_PASTE) {
+        // 没开始的粘贴（没有哪一次传输）是剪贴板的事
+        const auto &paste = *static_cast<const rcs_clipboard_paste_event *>(event.module.payload);
+        if (paste.result != RCS_OK)
+            return std::nullopt;
+        file.what = FileEvent::Paste{paste.transfer, paste.flow == RCS_CLIPBOARD_SEND};
+        return file;
+    }
+    if (std::strcmp(event.module.module, RCS_FILE_TRANSFER_MODULE) != 0)
+        return std::nullopt;
     const void *payload = event.module.payload;
     switch (event.module.kind) {
     case RCS_MODULE_ACTIVE:
@@ -150,8 +162,13 @@ void FileTransfers::handle(const FileEvent &event)
     }
     if (const auto *offer = std::get_if<rcs_file_offer_event>(&event.what)) {
         offered(event.viewer, *offer);
+    } else if (const auto *paste = std::get_if<FileEvent::Paste>(&event.what)) {
+        qInfo("%s", paste->sending ? "对方粘贴了本机复制的文件" : "本机粘贴了对方复制的文件");
+        list_.pasted(paste->transfer, event.viewer, paste->sending);
     } else if (const auto *state = std::get_if<rcs_file_state_event>(&event.what)) {
         list_.setStatus(state->transfer, event.viewer, statusOf(state->state));
+        if (state->state == RCS_FILE_RUNNING)
+            describePasted(state->transfer);
     } else if (const auto *progress = std::get_if<rcs_file_progress_event>(&event.what)) {
         list_.setProgress(progress->transfer, event.viewer, qint64(progress->done_bytes), qint64(progress->total_bytes),
                           qint64(progress->bytes_per_second));
@@ -341,8 +358,21 @@ void FileTransfers::offered(int viewer, const rcs_file_offer_event &offer)
           offer.items, static_cast<unsigned long long>(offer.total_bytes));
 }
 
+void FileTransfers::describePasted(quint64 transfer)
+{
+    const Transfer *pasted = list_.findSdk(transfer);
+    if (!pasted || !pasted->pasted || !pasted->name.isEmpty())
+        return;
+    rcs_file_transfer_info info = rcs_file_transfer_info_init();
+    if (rcs_file_get_transfer(session_, transfer, &info) != RCS_OK || info.items == 0)
+        return;
+    list_.describe(transfer, items(transfer), QString::fromUtf8(info.directory));
+    list_.setProgress(transfer, pasted->viewer, qint64(info.done_bytes), qint64(info.total_bytes), 0);
+}
+
 void FileTransfers::finished(int viewer, const rcs_file_done_event &done)
 {
+    describePasted(done.transfer);
     const Transfer *ended = list_.findSdk(done.transfer);
     // 本端拒绝了、已经去掉了的
     if (!ended)
@@ -374,12 +404,13 @@ void FileTransfers::finished(int viewer, const rcs_file_done_event &done)
     else
         qInfo("%s %s 没完成（%s）：%s", directionName(*ended), qUtf8Printable(ended->name), qUtf8Printable(QString(status)),
               done.message);
-    const bool received = !ended->sending && done.end == RCS_FILE_COMPLETED;
+    // 粘贴到资源管理器里的由它写，不知道写到了哪里
+    const bool received = !ended->sending && done.end == RCS_FILE_COMPLETED && !ended->directory.isEmpty();
     if (received)
         markReceived(done.transfer);
     const QString saved = received ? savedPath(done.transfer) : QString();
     // 连接断了、会话停了：发的下次接着发；收的留着半截文件时下次接着收
-    const bool resumable = done.end == RCS_FILE_FAILED
+    const bool resumable = !ended->pasted && done.end == RCS_FILE_FAILED
                            && (ended->sending ? done.result == RCS_ERROR_DISCONNECTED : done.partial_kept != 0);
     const QByteArray token = list_.token(ended->id);
     const QStringList paths = list_.paths(ended->id);

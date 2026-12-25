@@ -50,6 +50,7 @@ QJsonObject Transfer::toJson() const
         {QStringLiteral("savedPath"), savedPath},
         {QStringLiteral("resumable"), resumable},
         {QStringLiteral("resumed"), resumed},
+        {QStringLiteral("pasted"), pasted},
     };
 }
 
@@ -72,6 +73,7 @@ Transfer Transfer::fromJson(const QJsonObject &json)
     transfer.savedPath = json.value(QLatin1StringView("savedPath")).toString();
     transfer.resumable = json.value(QLatin1StringView("resumable")).toBool();
     transfer.resumed = json.value(QLatin1StringView("resumed")).toBool();
+    transfer.pasted = json.value(QLatin1StringView("pasted")).toBool();
     return transfer;
 }
 
@@ -208,7 +210,7 @@ void TransferList::failed(int id, QLatin1StringView reason)
 bool TransferList::restart(int id)
 {
     Entry *e = entry(id);
-    if (!e || !e->transfer.sending || !e->transfer.finished() || e->transfer.status == transfer::Completed)
+    if (!e || !e->transfer.sending || e->transfer.pasted || !e->transfer.finished() || e->transfer.status == transfer::Completed)
         return false;
     Transfer &t = e->transfer;
     t.status = transfer::Preparing;
@@ -231,18 +233,33 @@ int TransferList::offered(quint64 sdk, int viewer, const QList<Item> &items, qin
     t.id = nextId_++;
     t.viewer = viewer;
     t.sending = false;
-    // 第一项一定在最上层：文件夹里的排在文件夹后面
-    t.name = items.isEmpty() ? QString() : items.first().path;
-    for (const Item &item : items) {
-        if (!item.path.contains(u'/'))
-            ++t.entries;
-        if (item.file)
-            ++t.files;
-    }
+    nameFrom(t, items);
     t.totalBytes = totalBytes;
     t.status = transfer::Offered;
     entries_.append(entry);
     return t.id;
+}
+
+int TransferList::pasted(quint64 sdk, int viewer, bool sending)
+{
+    Entry entry;
+    entry.sdk = sdk;
+    Transfer &t = entry.transfer;
+    t.id = nextId_++;
+    t.viewer = viewer;
+    t.sending = sending;
+    t.pasted = true;
+    t.status = transfer::Preparing;
+    entries_.append(entry);
+    return t.id;
+}
+
+void TransferList::describe(quint64 sdk, const QList<Item> &items, const QString &directory)
+{
+    if (Entry *e = entrySdk(sdk)) {
+        nameFrom(e->transfer, items);
+        e->transfer.directory = directory;
+    }
 }
 
 void TransferList::resuming(int id, const QString &directory, qint64 doneBytes)
@@ -353,6 +370,20 @@ TransferList::Entry *TransferList::entrySdk(quint64 sdk)
 {
     const auto found = withSdk(entries_, sdk);
     return found == entries_.end() ? nullptr : &*found;
+}
+
+// 名字是第一项的（一定在最上层：文件夹里的排在文件夹后面），数一共几项、几个文件
+void TransferList::nameFrom(Transfer &transfer, const QList<Item> &items)
+{
+    transfer.name = items.isEmpty() ? QString() : items.first().path;
+    transfer.entries = 0;
+    transfer.files = 0;
+    for (const Item &item : items) {
+        if (!item.path.contains(u'/'))
+            ++transfer.entries;
+        if (item.file)
+            ++transfer.files;
+    }
 }
 
 // 结束了：SDK 不再管它

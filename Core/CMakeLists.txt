@@ -87,7 +87,7 @@ qt_add_library(rcfiles STATIC
     src/rc/file_transfers.h
     src/rc/file_transfers.cpp
 )
-target_link_libraries(rcfiles PUBLIC rccore RemoteControl::FileTransfer)
+target_link_libraries(rcfiles PUBLIC rccore RemoteControl::FileTransfer RemoteControl::Clipboard)
 
 if(BUILD_TESTING)
     add_subdirectory(tests)

@@ -83,7 +83,8 @@ if(APPLE)
     target_link_libraries(rcservice PRIVATE "-framework AppKit" "-framework SystemConfiguration")
 else()
     # 程序图标：任务管理器、服务列表里看得出是它
-    target_sources(rcservice PRIVATE src/local_displays_win.cpp src/system_mode_win.cpp
+    target_sources(rcservice PRIVATE src/local_displays_win.cpp src/system_mode_win.cpp src/user_agent.h
+                   src/user_agent_win.cpp
                    ${CMAKE_SOURCE_DIR}/App/platform/windows/icon.rc)
     target_link_libraries(rcservice PRIVATE RemoteControl::Supervisor wtsapi32 userenv advapi32)
 endif()

@@ -42,8 +42,10 @@ inline constexpr QLatin1StringView Refused{"refused"};
 inline constexpr QLatin1StringView TimedOut{"timeout"};
 // rejected：收的一端没人能决定（被控电脑上没开界面程序）
 inline constexpr QLatin1StringView Unattended{"unattended"};
-// rejected：对方还有太多没决定的
+// rejected：对方还有太多没决定的；粘贴的：对方正在给的太多
 inline constexpr QLatin1StringView Busy{"busy"};
+// rejected：粘贴的文件不能再取了（对方后来又复制了别的）
+inline constexpr QLatin1StringView Withdrawn{"withdrawn"};
 // cancelled：对方取消的
 inline constexpr QLatin1StringView ByPeer{"byPeer"};
 // failed：连接断了，对方没回来
@@ -84,6 +86,8 @@ struct Transfer
     bool resumable = false;
     // 收：对方发来的是上次没传完的，接着传（存回上次的文件夹）
     bool resumed = false;
+    // 在一台上复制、在另一台上粘贴的（剪贴板同步）：不问收不收，断了、失败了不能重试，再粘贴一次就是
+    bool pasted = false;
 
     bool finished() const;
 
@@ -138,6 +142,9 @@ public:
     int offered(quint64 sdk, int viewer, const QList<Item> &items, qint64 totalBytes, const QByteArray &token);
     // 对方发来的是上次没传完的：存回上次的文件夹 directory，上次已经收了 doneBytes
     void resuming(int id, const QString &directory, qint64 doneBytes);
+    // 一端粘贴了另一端复制的文件（preparing），返回本端的编号；是哪些文件、存到哪里，列出来以后 describe
+    int pasted(quint64 sdk, int viewer, bool sending);
+    void describe(quint64 sdk, const QList<Item> &items, const QString &directory);
     // 本机的人接收了，存到 directory
     void accepted(int id, const QString &directory);
 
@@ -167,6 +174,7 @@ private:
 
     Entry *entry(int id);
     Entry *entrySdk(quint64 sdk);
+    static void nameFrom(Transfer &transfer, const QList<Item> &items);
     void end(Entry &entry);
     void prune();
 

@@ -280,8 +280,30 @@ private slots:
         interrupted.status = transfer::Failed;
         interrupted.reason = transfer::Disconnected;
         interrupted.resumable = true;
-        const QList<rc::Transfer> transfers{sent, received, interrupted};
+        rc::Transfer pasted = received;
+        pasted.id = 6;
+        pasted.pasted = true;
+        const QList<rc::Transfer> transfers{sent, received, interrupted, pasted};
         QCOMPARE(rc::transfersFromJson(rc::transfersToJson(transfers)), transfers);
+    }
+
+    // 粘贴的：不等人决定收不收，列出来以后才有名字；断了不接着传、不能重试
+    void pastedNamesItselfLater()
+    {
+        rc::TransferList list;
+        const int id = list.pasted(9, 2, true);
+        QVERIFY(list.find(id)->pasted);
+        QVERIFY(list.find(id)->name.isEmpty());
+        QCOMPARE(list.find(id)->status, transfer::Preparing);
+        QVERIFY(list.offers().isEmpty());
+        list.describe(9, {{QStringLiteral("photos"), false}, {QStringLiteral("photos/a.jpg"), true}, {QStringLiteral("b.txt"), true}}, {});
+        QCOMPARE(list.find(id)->name, QStringLiteral("photos"));
+        QCOMPARE(list.find(id)->entries, 2);
+        QCOMPARE(list.find(id)->files, 2);
+        list.detached();
+        QCOMPARE(list.find(id)->status, transfer::Failed);
+        QVERIFY(!list.find(id)->resumable);
+        QVERIFY(!list.restart(id));
     }
 };
 
